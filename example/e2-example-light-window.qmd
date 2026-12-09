@@ -1,0 +1,266 @@
+---
+title: "E2 worked example: Are warm springs closing the light window for forest wildflowers?"
+author: "GEO546 worked example"
+format:
+  html:
+    embed-resources: true
+    toc: true
+execute:
+  echo: true
+params:
+  # Canopy tree (the "main" species, as in the template)
+  species_id: 61                  # VERIFY: sugar maple, see reference/species.csv
+  species_name: "Acer saccharum (sugar maple)"
+  phenophase_id: 371              # VERIFY: Breaking leaf buds
+  # Understory partner (the second species this question needs)
+  partner_id: null                # VERIFY: filled by tools/build_species_list.R
+  partner_name: "Erythronium americanum (trout lily)"
+  partner_phenophase_id: null     # VERIFY: Initial growth (leaves emerging)
+  states: ["NY", "PA", "VT", "MA", "NH"]
+  bbox: []
+  year_start: 2009
+  year_end: 2025
+  min_sites_per_year: 3
+  driver: "tmax_spring"
+  offline: true                   # uses data/example/ so this always renders
+---
+
+::: {.callout-note}
+## How to use this example
+This is **one** complete way through the lab, for one question. It is a model of the
+standard, not an answer key. It goes one step beyond the template by comparing **two
+species that interact**: you can do the same, or keep to one species. Each section ends
+with the choice made here and an alternative.
+:::
+
+<!-- INSTRUCTOR: build this by working through e2-phenology.qmd with Copilot. -->
+<!-- Replace every [INSTRUCTOR: ...] placeholder after the first full run on real data. -->
+
+## 0. Setup
+
+```{r}
+#| label: setup
+#| message: false
+source("R/helpers.R")
+p <- params
+check_params(p)
+
+# Settings for the second species: same region and years, different plant
+p_partner <- modifyList(p, list(species_id    = p$partner_id,
+                                phenophase_id = p$partner_phenophase_id))
+```
+
+## 1. Question and hypothesis
+
+Spring ephemeral wildflowers such as trout lily do most of their year's photosynthesis
+in the few weeks between their own emergence and the closing of the tree canopy above
+them. That **light window** is an interaction between species: the trees' timing sets
+the wildflowers' carbon budget.
+
+```{r}
+#| label: hypothesis
+hypothesis <- list(
+  response   = "Length of the light window: days from trout lily leaf emergence to sugar maple leaf-bud break, each year",
+  driver     = "Spring (March-May) mean daily maximum temperature",
+  direction  = "Shorter in warmer springs, because maple leaf-out advances more per degree than trout lily emergence",
+  comparison = "Across years 2009-2025, USA-NPN sites in NY, PA, VT, MA and NH; slopes compared between the two species",
+  mechanism  = "Tree buds sit in the air and track air temperature; wildflower bulbs sit in soil that warms later and more slowly, and some ephemerals also respond to snowmelt, so they shift less"
+)
+check_filled(hypothesis, "hypothesis")
+```
+
+> **Choice made here:** the gap between two species as the response. **Alternative:**
+> any pair where one species depends on the other's timing, e.g. a bee-pollinated shrub
+> and its earliest flowers, or oak leaf-out and caterpillar season.
+
+## 2. Prediction
+
+```{r}
+#| label: prediction
+prediction <- "Maple leaf-bud break about 3-5 days earlier per 1 degree C of warmer spring; trout lily emergence about half that; so the window shrinks by roughly 1-3 days per degree C. Heberling et al. (2019, Ecology Letters) report trees in Concord, MA advancing about twice as much as wildflowers since the 1850s. The two slopes are likely to differ less clearly than either is from zero, because the difference is estimated from fewer, noisier years."
+check_filled(list(prediction = prediction), "prediction")
+```
+
+> **Choice made here:** predict the difference between slopes, not only each slope.
+> **Alternative:** predict only that the window shortens over time (2009-2025), which
+> is simpler but mixes warming with year-to-year noise.
+
+## 3. Get the data
+
+```{r}
+#| label: get-data
+maple <- get_npn(p,         example_file = "data/example/sugar_maple_leafout.csv")
+lily  <- get_npn(p_partner, example_file = "data/example/trout_lily_emergence.csv")
+```
+
+```{r}
+#| label: data-summary
+# Prompt used: "For maple and lily, count distinct sites and plants per first_yes_year,
+# then join the two tables by year so I can see both species side by side."
+coverage <- function(d) {
+  d |>
+    group_by(year = first_yes_year) |>
+    summarise(sites = n_distinct(site_id), plants = n_distinct(individual_id), .groups = "drop")
+}
+full_join(coverage(maple), coverage(lily), by = "year", suffix = c("_maple", "_lily")) |>
+  arrange(year)
+
+# How many sites watch both species? (the strongest comparison)
+shared_sites <- intersect(unique(maple$site_id), unique(lily$site_id))
+length(shared_sites)
+```
+
+[INSTRUCTOR: 2-3 sentences. Trout lily will have far fewer sites than sugar maple;
+say which years are usable for both, and how many sites watch both.]
+
+> **Choice made here:** five states pooled, to get enough wildflower data.
+> **Alternative:** a bigger partner species with more data, such as mayapple
+> (*Podophyllum peltatum*), which also leafs out before the canopy.
+
+## 4. Onset dates per year for each species
+
+```{r}
+#| label: onset
+onset_maple <- first_event_by_year(maple, min_sites = p$min_sites_per_year)
+onset_lily  <- first_event_by_year(lily,  min_sites = p$min_sites_per_year)
+
+# Prompt used: "Stack onset_maple and onset_lily into one data frame with a species
+# column, then make a table of the regional mean onset per species per year."
+onsets <- bind_rows(
+  onset_maple |> mutate(species = "sugar maple (canopy)"),   # label the canopy rows
+  onset_lily  |> mutate(species = "trout lily (understory)") # label the understory rows
+)
+
+yearly <- onsets |>
+  group_by(species, year) |>
+  summarise(onset_doy = mean(onset_doy), n_sites = n(), .groups = "drop")  # one value per species-year
+```
+
+```{r}
+#| label: onset-plot
+# Prompt used: "Plot yearly onset_doy against year, coloured by species, and shade the
+# gap between the two lines so the light window is visible."
+window <- yearly |>
+  select(species, year, onset_doy) |>
+  tidyr::pivot_wider(names_from = species, values_from = onset_doy) |>     # one row per year
+  rename(maple = `sugar maple (canopy)`, lily = `trout lily (understory)`) |>
+  filter(!is.na(maple), !is.na(lily)) |>                                   # years with both species
+  mutate(window_days = maple - lily)                                       # light window length
+
+ggplot() +
+  geom_ribbon(data = window, aes(x = year, ymin = lily, ymax = maple),
+              fill = "gold", alpha = 0.3) +                                # the light window
+  geom_line(data = yearly, aes(x = year, y = onset_doy, colour = species)) +
+  geom_point(data = yearly, aes(x = year, y = onset_doy, colour = species)) +
+  labs(x = "Year", y = "Onset (day of year)", colour = NULL,
+       title = "The spring light window: trout lily emergence to sugar maple leaf-out") +
+  theme_minimal() +
+  theme(legend.position = "bottom")
+```
+
+> **Choice made here:** regional yearly means, because few sites watch both species.
+> **Alternative:** use only `shared_sites` and compute the window at each site, which
+> removes differences between places but leaves far less data.
+
+## 5. Trend test
+
+```{r}
+#| label: trend
+# Prompt used: "Fit lm(window_days ~ year, data = window) and report the slope per
+# decade with a 95% confidence interval."
+lm(window_days ~ year, data = window) |>
+  broom::tidy(conf.int = TRUE) |>
+  filter(term == "year") |>
+  mutate(across(c(estimate, conf.low, conf.high), ~ .x * 10)) |>   # per year -> per decade
+  select(term, days_per_decade = estimate, conf.low, conf.high, p.value)
+```
+
+[INSTRUCTOR: one sentence with the trend in window length and its interval.]
+
+> **Choice made here:** test the trend, but treat it as secondary. **Alternative:** skip
+> the time trend entirely; 17 years is short and the mechanism is about temperature.
+
+## 6. Mechanism test: do the two species respond differently to temperature?
+
+```{r}
+#| label: climate
+# Spring temperature at each site-year, from each species' own download
+climate <- bind_rows(
+  climate_by_site_year(maple, p$driver) |> mutate(species = "sugar maple (canopy)"),
+  climate_by_site_year(lily,  p$driver) |> mutate(species = "trout lily (understory)")
+)
+onset_climate <- inner_join(onsets, climate, by = c("species", "site_id", "year"))
+```
+
+```{r}
+#| label: mechanism
+# Prompt used: "Plot onset_doy against driver_value with one coloured line per species.
+# Then fit lm(onset_doy ~ driver_value * species) and show the slopes with 95% CIs.
+# Explain which term tests whether the two species differ."
+ggplot(onset_climate, aes(x = driver_value, y = onset_doy, colour = species)) +
+  geom_point(alpha = 0.4) +
+  geom_smooth(method = "lm") +                         # one temperature response per species
+  labs(x = "Spring maximum temperature (deg C)", y = "Onset (day of year)", colour = NULL) +
+  theme_minimal() +
+  theme(legend.position = "bottom")
+
+sens <- lm(onset_doy ~ driver_value * species, data = onset_climate)
+broom::tidy(sens, conf.int = TRUE)
+# driver_value                 = maple's days per degree C (the baseline species)
+# driver_value:species...lily  = how much LESS (positive) or MORE (negative) lily shifts per degree
+```
+
+```{r}
+#| label: window-vs-temperature
+# Prompt used: "Average spring temperature per year across maple sites, join it to
+# window, and fit lm(window_days ~ temp)."
+temp_year <- climate |>
+  filter(species == "sugar maple (canopy)") |>
+  group_by(year) |>
+  summarise(temp = mean(driver_value), .groups = "drop")   # one regional temperature per year
+
+window_temp <- inner_join(window, temp_year, by = "year")
+lm(window_days ~ temp, data = window_temp) |>
+  broom::tidy(conf.int = TRUE) |>
+  filter(term == "temp")
+```
+
+> **Choice made here:** the interaction term (`driver_value:species`) is the key test,
+> because the hypothesis is about a *difference* in sensitivity. **Alternative:** growing
+> degree days (`gdd`) instead of temperature, or `tmin_winter` to test whether snow and
+> soil warmth matter more for the wildflower.
+
+## 7. Interpretation
+
+[INSTRUCTOR: about 200 words. Is the window shorter in warm springs? Give both
+temperature slopes and the interaction with intervals, compare with Heberling et al.
+(2019), and explain the air-vs-soil mechanism. Say what a shrinking window means for
+the wildflower's carbon budget and whether 17 years of NPN data can detect it.]
+
+## 8. Sanity checks
+
+1. **Is the size plausible?** [INSTRUCTOR: compare maple's days per degree C with the
+   single-species example and a published value.]
+2. **Is there enough data?** [INSTRUCTOR: how many years have both species? Re-run with
+   `min_sites_per_year: 2` and report whether the conclusion changes.]
+3. **Same places?** [INSTRUCTOR: repeat the window calculation at `shared_sites` only.
+   Does the window differ from the regional estimate? Why might regional means mislead
+   (e.g. lily sites further south than maple sites)?]
+4. **Is the phenophase right?** [INSTRUCTOR: leaf-bud break is the start of canopy
+   closure, not full shade. Would the "Leaves" phenophase change the window length,
+   the trend, or both?]
+
+## 9. AI log
+
+- **Key prompts we used:** the prompts in the code comments above.
+- **One thing Copilot got wrong, or one check we did:** [INSTRUCTOR: record a real mistake, e.g. subtracting the dates the wrong way round, or joining the two species on year only so that sites got mixed.]
+- **What we changed and why:** [INSTRUCTOR: describe.]
+- **@science checkpoint 1:** [INSTRUCTOR: run @science on sections 1-2 and paste its "For your AI log" line.]
+- **@science checkpoint 2:** [INSTRUCTOR: run before final render and paste the line.]
+- **@code:** [INSTRUCTOR: paste the line from any @code fix, or "not used".]
+
+## References
+
+Heberling, J. M., McDonough MacKenzie, C., Fridley, J. D., Kalisz, S., & Primack, R. B.
+(2019). Phenological mismatch with trees reduces wildflower carbon budgets.
+*Ecology Letters*, 22, 616-623. [INSTRUCTOR: verify volume and pages.]

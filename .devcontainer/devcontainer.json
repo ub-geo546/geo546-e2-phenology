@@ -1,7 +1,10 @@
 {
   "name": "GEO546 E2 phenology",
   "image": "ghcr.io/ub-geo546/geo546-r:2027s",
-  "hostRequirements": { "cpus": 2 },
+  "remoteUser": "rstudio",
+  "hostRequirements": {
+    "cpus": 2
+  },
   "customizations": {
     "vscode": {
       "extensions": [
@@ -13,11 +16,22 @@
       "settings": {
         "r.bracketedPaste": true,
         "r.plot.useHttpgd": false,
-        "files.autoSave": "afterDelay"
+        "files.autoSave": "afterDelay",
+        "chat.agent.maxRequests": 15,
+        "chat.tools.global.autoApprove": false,
+        "chat.tools.edits.autoApprove": {
+          "**/*": false
+        },
+        "chat.defaultConfiguration": {
+          "mode": "interactive",
+          "approvals": "manual"
+        }
       }
     },
     "codespaces": {
-      "openFiles": ["e2-phenology.qmd"]
+      "openFiles": [
+        "e2-phenology.qmd"
+      ]
     }
   }
 }

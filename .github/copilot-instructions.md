@@ -19,3 +19,9 @@ When helping in this repository:
 - USA-NPN data use -9999 for missing values; `get_npn()` already converts them to NA.
 - Prefer showing intermediate results (counts, a few rows, a plot) so students can
   check each step against what they expected.
+
+Two custom agents live in `.github/agents/`: **@science** (reviews the question,
+hypothesis, design, statistics and interpretation at two checkpoints) and **@code**
+(finds and fixes errors). Their own rules add to these. If a student asks the default
+chat a science-review question, suggest @science at the next checkpoint; for a broken
+chunk, suggest @code.

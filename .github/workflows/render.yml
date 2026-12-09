@@ -11,7 +11,9 @@ jobs:
   render:
     if: github.repository_owner == 'ub-geo546' && github.event.repository.is_template
     runs-on: ubuntu-latest
-    container: ghcr.io/ub-geo546/geo546-r:2027s
+    container:
+      image: ghcr.io/ub-geo546/geo546-r:2027s
+      options: --user root   # the image defaults to user rstudio; Actions needs root
     steps:
       - uses: actions/checkout@v4
       - name: Render worked example

@@ -110,6 +110,60 @@ get_npn <- function(p,
   read_npn_csv(f)
 }
 
+# ---- 3b. Daily weather from Daymet, for the sites in your NPN data -------
+# Daymet (ORNL DAAC) gives daily 1-km gridded weather for North America.
+# One request per site, saved in data/cache/daymet/ so it downloads only once.
+# Daymet years have 365 days: in leap years December 31 is dropped.
+
+read_daymet_csv <- function(f) {
+  lines <- readLines(f, warn = FALSE)
+  start <- grep("^year,yday", lines)          # skip Daymet's header block
+  if (!length(start)) stop("Not a Daymet file: ", f, call. = FALSE)
+  d <- read_csv(I(paste(lines[start[1]:length(lines)], collapse = "\n")),
+                show_col_types = FALSE)
+  names(d) <- sub(" .*$", "", names(d))       # "tmax (deg c)" -> "tmax"
+  d
+}
+
+get_daymet <- function(d, year_start, year_end, offline = FALSE,
+                       vars = c("tmax", "tmin"),
+                       cache_dir = "data/cache/daymet",
+                       example_file = "data/example/daymet_sugar_maple_sites.csv") {
+  if (isTRUE(offline)) {
+    message("offline: true, so using the saved example Daymet data.")
+    return(read_csv(example_file, show_col_types = FALSE))
+  }
+  sites <- d |>
+    distinct(site_id, latitude, longitude) |>
+    filter(!is.na(latitude), !is.na(longitude))
+  dir.create(cache_dir, showWarnings = FALSE, recursive = TRUE)
+  message("Daily weather for ", nrow(sites), " sites (saved after the first download).")
+
+  out <- vector("list", nrow(sites))
+  for (i in seq_len(nrow(sites))) {
+    f <- file.path(cache_dir, sprintf("site%s_%s-%s.csv", sites$site_id[i], year_start, year_end))
+    if (!file.exists(f) || file.size(f) == 0) {
+      url <- sprintf(
+        "https://daymet.ornl.gov/single-pixel/api/data?lat=%.5f&lon=%.5f&vars=%s&years=%s",
+        sites$latitude[i], sites$longitude[i], paste(vars, collapse = ","),
+        paste(year_start:year_end, collapse = ","))
+      ok <- tryCatch({ utils::download.file(url, f, quiet = TRUE); TRUE },
+                     error = function(e) FALSE)
+      if (!ok) { if (file.exists(f)) unlink(f); message("  site ", sites$site_id[i], ": download failed, skipped"); next }
+    }
+    out[[i]] <- tryCatch(read_daymet_csv(f) |> mutate(site_id = sites$site_id[i]),
+                         error = function(e) NULL)
+  }
+  daily <- bind_rows(out)
+  if (!nrow(daily)) stop("No Daymet data could be downloaded. Try again, or set offline: true.", call. = FALSE)
+  missing_years <- setdiff(year_start:year_end, unique(daily$year))
+  if (length(missing_years)) {
+    message("Daymet has no data yet for: ", paste(missing_years, collapse = ", "),
+            ". Those years drop out of the weather-based steps.")
+  }
+  daily |> select(site_id, year, yday, all_of(vars))
+}
+
 # ---- 4. One onset date per site per year ----------------------------------
 # Rules (you may question any of them in your sanity checks):
 #   a. Keep onsets known to within `max_gap` days: the plant was last seen

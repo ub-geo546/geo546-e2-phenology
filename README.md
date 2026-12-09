@@ -16,6 +16,38 @@ the hypothesis and the interpretation are yours.
 3. Sign in to Copilot if asked (bottom right). Open Copilot Chat with the chat icon.
 4. Add your instructor as a collaborator: **Settings** > **Collaborators**.
 
+## Optional: run it on your own computer
+
+Codespaces is the simplest way and is what we use in class. If you'd rather work
+offline or on your own machine, the same setup runs locally. It works on Mac (Apple
+Silicon or Intel) and Windows (Intel, AMD or ARM).
+
+**One-time setup (about 20 minutes, plus a ~2 GB download):**
+
+1. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/) and start it.
+   - Windows: accept the WSL 2 option when the installer asks, then restart.
+   - Mac: choose the Apple Silicon or Intel download to match your Mac
+     (Apple menu > About This Mac).
+2. Install [VS Code](https://code.visualstudio.com/).
+3. In VS Code, install the **Dev Containers** extension (Extensions icon, search
+   "Dev Containers", by Microsoft).
+4. Install [Git](https://git-scm.com/downloads) if you don't have it
+   (Mac: run `git --version` in Terminal and accept the prompt).
+
+**Open the lab:**
+
+1. In VS Code: Command Palette (Ctrl/Cmd + Shift + P) > **Dev Containers: Clone
+   Repository in Container Volume...** > paste your repository's URL.
+2. The first time, VS Code downloads the course image (a few minutes). After that it
+   opens in seconds.
+3. Sign in to GitHub when asked, so Copilot works.
+
+Your work lives inside Docker until you commit and push, so **commit and sync at the end
+of every session**, just as in Codespaces.
+
+**If it won't start:** check that Docker Desktop is running (whale icon), then run
+**Dev Containers: Rebuild Container**. If it still fails, use Codespaces instead.
+
 ## Each Friday
 
 1. Open your codespace: **Code** > **Codespaces** > your codespace.
@@ -37,8 +69,9 @@ are listed in `reference/species.csv`. Your question must differ from the worked
 
 ## Worked example
 
-`example/e2-example-sugar-maple.html` is a finished analysis of one question (sugar
-maple leaf-out). Open it in your browser to see what a complete lab looks like. It is
+`example/e2-example-sugar-maple.html` is a finished analysis of one question: are
+warmer springs shortening the maple sugar season? It combines USA-NPN bud break with
+daily Daymet weather (`get_daymet()` in `R/helpers.R`), which you may also use. Open it in your browser to see what a complete lab looks like. It is
 one good way through, not the answer: your question and analysis will differ.
 
 ## Rules for Copilot
@@ -47,6 +80,23 @@ one good way through, not the answer: your question and analysis will differ.
   to explain each line.
 - Write sections 1, 2, 7, 8 and 9 yourselves.
 - Record your prompts and one Copilot mistake (or check) in section 9.
+
+### The two course agents
+
+In the Copilot Chat panel, open the agent dropdown (it says **Agent** or **Ask** by
+default) and pick one of these. Switch back afterwards.
+
+| Agent | Use it | How often |
+|---|---|---|
+| **science** | Reviews your question, hypothesis, design, stats and interpretation. It will not write them for you. | Twice per group: after sections 1-2, and before you submit. |
+| **code** | Finds and fixes errors and makes the notebook run top to bottom. It edits code for you. | When you are stuck on an error. |
+
+Ask once, with everything in one message: for **science** type "Checkpoint 1" or
+"Checkpoint 2"; for **code**, paste the error. Each agent ends with a
+"For your AI log" line: paste it into section 9.
+
+Your Copilot Student plan has a monthly allowance. One review per checkpoint per group
+is plenty; please don't re-ask for small rewordings.
 
 ## If something goes wrong
 

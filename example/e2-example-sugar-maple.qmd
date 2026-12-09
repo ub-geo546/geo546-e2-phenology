@@ -1,5 +1,5 @@
 ---
-title: "E2 worked example: Is sugar maple leaf-out getting earlier in the Northeast?"
+title: "E2 worked example: Are warmer springs shortening the maple sugar season?"
 author: "GEO546 worked example"
 format:
   html:
@@ -10,22 +10,27 @@ execute:
 params:
   species_id: 61                  # VERIFY against reference/species.csv
   species_name: "Acer saccharum (sugar maple)"
-  phenophase_id: 371              # VERIFY: Breaking leaf buds
+  phenophase_id: 371              # VERIFY: Breaking leaf buds (the end of the sugar season)
   states: ["NY", "PA", "VT"]
   bbox: []
   year_start: 2009
   year_end: 2025
   min_sites_per_year: 3
-  driver: "tmax_spring"
+  driver: "tmax_spring"           # not used here: this example builds its own driver from Daymet
+  # Extra settings for this question (your notebook can add its own like these)
+  freeze_below: 0                 # a sap-flow day has a night below this (deg C) ...
+  thaw_above: 0                   # ... and a day above this (deg C)
+  season_search_from: 32          # look for the season start from this day of year (1 Feb)
   offline: true                   # uses data/example/ so this always renders
 ---
 
 ::: {.callout-note}
 ## How to use this example
 This is **one** complete way through the lab, for one question. It is a model of the
-standard, not an answer key: your group asks a different question and may choose a
-different analysis. Each section ends with a note on the choice made here and an
-alternative you could take instead.
+standard, not an answer key. It goes one step beyond the template: it combines USA-NPN
+observations with **daily weather** to build a new response variable, the length of the
+sugar season. You can do something similar, or keep to the template's steps. Each section
+ends with the choice made here and an alternative.
 :::
 
 <!-- INSTRUCTOR: build this by working through e2-phenology.qmd with Copilot. -->
@@ -43,142 +48,241 @@ check_params(p)
 
 ## 1. Question and hypothesis
 
+Sugar maple sap runs when cold nights (below freezing) are followed by warm days (above
+freezing): each freeze-thaw cycle builds pressure in the stem and pushes sap out of a tap
+hole. The season ends at bud break, when the sap turns bitter ("buddy"). So each spring
+has a **sugar season**: from the first run of freeze-thaw days to leaf-bud break.
+
 ```{r}
 #| label: hypothesis
 hypothesis <- list(
-  response   = "First day of year with breaking leaf buds on sugar maple",
-  driver     = "Spring (March-May) mean daily maximum temperature",
-  direction  = "Earlier in warmer springs, so earlier over 2009-2025 if springs warmed",
-  comparison = "Across years 2009-2025 at USA-NPN sites in NY, PA and VT",
-  mechanism  = "Buds break once enough warmth (forcing) has built up after winter chilling, so warmer springs reach that threshold sooner"
+  response   = "Number of sap-flow days (nights below 0 C, days above 0 C) between the start of freeze-thaw and sugar maple leaf-bud break, at each site in each year",
+  driver     = "Mean daily temperature from February to April at the site (Daymet)",
+  direction  = "Fewer sap-flow days in warmer late winters and springs, even though the whole season starts earlier",
+  comparison = "Across site-years 2009-2025 at USA-NPN sugar maple sites in NY, PA and VT",
+  mechanism  = "Warmth brings bud break (the end of the season) earlier through forcing, while warm nights stop freezing, so fewer freeze-thaw cycles fit before the buds break"
 )
 check_filled(hypothesis, "hypothesis")
 ```
 
-> **Choice made here:** temperature as the driver. **Alternative:** growing degree days
-> (`gdd`), which is closer to the forcing mechanism, or winter temperature (`tmax_winter`)
-> to test whether warm winters delay leaf-out through missed chilling.
+> **Choice made here:** sap-flow days as the response, because sap yield depends on the
+> number of runs more than on calendar length. **Alternative:** season length in days
+> (end minus start), or the start date alone, which matters most to producers deciding
+> when to tap.
 
 ## 2. Prediction
 
 ```{r}
 #| label: prediction
-prediction <- "About 2-4 days earlier per decade, and about 2-4 days earlier per 1 degree C of warmer spring. Seventeen years is short and noisy, so the trend may not be clearly different from zero even if the temperature effect is."
+prediction <- "Per 1 degree C warmer February-April: the season starts about 4-7 days earlier, bud break comes about 3-5 days earlier, and there are about 2-4 fewer sap-flow days. Calendar length may change little because both ends move. Rapp et al. (2019, Forest Ecology and Management) project the tapping season to start about a month earlier by 2100 under high emissions; our 17 years should show the same direction per degree, not a clear trend over time."
 check_filled(list(prediction = prediction), "prediction")
 ```
 
-> **Choice made here:** a prediction with a size, not just a direction. **Alternative:**
-> predict the temperature slope only, and treat the time trend as unknown.
+> **Choice made here:** separate predictions for the start, the end and the count.
+> **Alternative:** predict only the count of sap-flow days.
 
 ## 3. Get the data
 
+Two sources: USA-NPN gives the **end** of the season (leaf-bud break), and Daymet gives
+daily minimum and maximum temperature at each NPN site, from which we find the **start**
+and count the sap-flow days.
+
 ```{r}
 #| label: get-data
-npn <- get_npn(p)
-glimpse(npn)
+npn   <- get_npn(p)
+daily <- get_daymet(npn, p$year_start, p$year_end, offline = p$offline)
+glimpse(daily)
 ```
 
 ```{r}
 #| label: data-summary
-# Prompt used: "Using the data frame npn, count distinct individual_id and site_id
-# per first_yes_year, and show it as a table."
+# Prompt used: "Count distinct sites and plants per first_yes_year in npn, and add how
+# many of those sites have Daymet weather for that year."
+weather_sites <- daily |> distinct(site_id, year)          # site-years with weather
 npn |>
-  group_by(first_yes_year) |>
+  group_by(year = first_yes_year) |>
   summarise(
-    plants = n_distinct(individual_id),  # number of different trees observed
-    sites  = n_distinct(site_id)         # number of different locations
-  ) |>
-  arrange(first_yes_year)
+    plants = n_distinct(individual_id),                    # trees observed
+    sites  = n_distinct(site_id),                          # locations observed
+    sites_with_weather = n_distinct(site_id[paste(site_id, first_yes_year) %in%
+                                            paste(weather_sites$site_id, weather_sites$year)])
+  )
 ```
 
-[INSTRUCTOR: 2-3 sentences on coverage, e.g. which early years are thin.]
+[INSTRUCTOR: 2-3 sentences on coverage. Note any recent year Daymet has not released yet.]
 
-> **Choice made here:** three states pooled. **Alternative:** one state with more years,
-> or a bounding box around a single landscape to reduce geographic noise.
+> **Choice made here:** weather at the NPN sites, not at sugarbushes. **Alternative:** a
+> single long weather record (e.g. one station near a producer) with regional NPN bud break.
 
-## 4. Onset date per year
+## 4. Build the sugar season for each site and year
 
 ```{r}
-#| label: onset
-onset <- first_event_by_year(npn, min_sites = p$min_sites_per_year)
-head(onset)
+#| label: season-end
+# End of season: one leaf-bud break date per site per year (rules in R/helpers.R)
+budbreak <- first_event_by_year(npn, min_sites = p$min_sites_per_year) |>
+  rename(end_doy = onset_doy)
 ```
 
 ```{r}
-#| label: onset-plot
-# Prompt used: "Using ggplot2 and onset, plot onset_doy against year, one point per
-# site, and add a straight-line trend. Label the axes in plain English."
-ggplot(onset, aes(x = year, y = onset_doy)) +
-  geom_point(alpha = 0.5) +                      # one point per site-year
-  geom_smooth(method = "lm", se = TRUE) +        # linear trend with 95% band
-  labs(x = "Year", y = "Leaf-bud break (day of year)",
-       title = "Sugar maple leaf-bud break, NY/PA/VT") +
+#| label: season-start
+# Prompt used: "Mark each Daymet day as a sap-flow day when tmin < freeze_below and
+# tmax > thaw_above. Then, for each site and year, find the first sap-flow day on or
+# after season_search_from that starts a 7-day stretch with at least 3 sap-flow days."
+daily <- daily |>
+  mutate(sap_day = tmin < p$freeze_below & tmax > p$thaw_above)   # freeze at night, thaw by day
+
+find_start <- function(yday, sap_day, from, window = 7, need = 3) {
+  for (i in which(yday >= from & sap_day)) {                     # candidate start days, in order
+    stretch <- yday >= yday[i] & yday < yday[i] + window         # this day and the next 6
+    if (sum(sap_day[stretch]) >= need) return(yday[i])           # first good stretch = season start
+  }
+  NA_integer_                                                    # no season found
+}
+
+starts <- daily |>
+  arrange(site_id, year, yday) |>
+  group_by(site_id, year) |>
+  summarise(
+    start_doy = find_start(yday, sap_day, from = p$season_search_from),
+    temp_feb_apr = mean(((tmax + tmin) / 2)[yday >= 32 & yday <= 120]),  # the driver
+    .groups = "drop"
+  )
+```
+
+```{r}
+#| label: season-table
+# Prompt used: "Join starts and budbreak by site and year, compute season length, then
+# count sap-flow days from start_doy up to (not including) end_doy."
+season <- inner_join(starts, budbreak, by = c("site_id", "year")) |>
+  filter(!is.na(start_doy), start_doy < end_doy) |>               # a season needs a start before its end
+  mutate(length_days = end_doy - start_doy)
+
+sap_counts <- daily |>
+  inner_join(season |> select(site_id, year, start_doy, end_doy), by = c("site_id", "year")) |>
+  filter(yday >= start_doy, yday < end_doy) |>                    # days inside the season
+  group_by(site_id, year) |>
+  summarise(sap_days = sum(sap_day), .groups = "drop")
+
+season <- inner_join(season, sap_counts, by = c("site_id", "year"))
+summary(select(season, start_doy, end_doy, length_days, sap_days, temp_feb_apr))
+```
+
+```{r}
+#| label: season-plot
+# Prompt used: "For each year, average start_doy and end_doy across sites and draw each
+# year's season as a horizontal bar from start to end."
+yearly <- season |>
+  group_by(year) |>
+  summarise(start = mean(start_doy), end = mean(end_doy),
+            sap_days = mean(sap_days), n_sites = n(), .groups = "drop")
+
+ggplot(yearly, aes(y = factor(year))) +
+  geom_segment(aes(x = start, xend = end, yend = factor(year)),
+               linewidth = 4, colour = "sienna") +               # one bar per year
+  geom_text(aes(x = end + 3, label = paste0(round(sap_days), " sap days")),
+            hjust = 0, size = 3) +
+  labs(x = "Day of year (32 = 1 Feb, 60 = 1 Mar, 91 = 1 Apr)", y = NULL,
+       title = "Sugar season: first freeze-thaw run to leaf-bud break (site means)") +
   theme_minimal()
 ```
 
-> **Choice made here:** onsets kept only when known within 14 days. **Alternative:** a
-> stricter 7-day rule (fewer but more precise dates) and a comparison of the two.
+> **Choice made here:** a sap-flow day is a night below 0 C and a day above 0 C, and the
+> season starts with 3 such days in a week. **Alternative:** stricter thresholds used by
+> some producers (e.g. below -2 C and above 4 C); change `freeze_below` and `thaw_above`
+> in the header and see whether the conclusion holds.
 
 ## 5. Trend test
 
 ```{r}
 #| label: trend
-# Prompt used: "Fit lm(onset_doy ~ year, data = onset). Use broom::tidy(conf.int = TRUE)
-# and multiply the slope and its interval by 10 to get days per decade."
-trend <- lm(onset_doy ~ year, data = onset)
-broom::tidy(trend, conf.int = TRUE) |>
+# Prompt used: "Fit lm(sap_days ~ year, data = season) and report days per decade with a 95% CI."
+lm(sap_days ~ year, data = season) |>
+  broom::tidy(conf.int = TRUE) |>
   filter(term == "year") |>
-  mutate(across(c(estimate, conf.low, conf.high), ~ .x * 10)) |>  # per year -> per decade
-  select(term, days_per_decade = estimate, conf.low, conf.high, p.value)
+  mutate(across(c(estimate, conf.low, conf.high), ~ .x * 10)) |>   # per year -> per decade
+  select(term, sap_days_per_decade = estimate, conf.low, conf.high, p.value)
 ```
 
 [INSTRUCTOR: one sentence with the trend and its interval.]
 
-> **Choice made here:** a simple linear model on site-years. **Alternative:** a mixed model
-> with site as a random effect (`lme4::lmer(onset_doy ~ year + (1 | site_id))`), since
-> the same sites appear in many years.
+> **Choice made here:** report the trend, but rely on the temperature test. **Alternative:**
+> trends in start and end dates separately.
 
 ## 6. Mechanism test
 
 ```{r}
-#| label: climate
-climate <- climate_by_site_year(npn, p$driver)
-onset_climate <- inner_join(onset, climate, by = c("site_id", "year"))
+#| label: mechanism-ends
+# Prompt used: "Put start_doy and end_doy in one long column with an 'event' label,
+# plot them against temp_feb_apr with one line per event, and fit
+# lm(doy ~ temp_feb_apr * event). Which term says whether the two ends move differently?"
+ends <- season |>
+  tidyr::pivot_longer(c(start_doy, end_doy), names_to = "event", values_to = "doy") |>
+  mutate(event = recode(event, start_doy = "season start (freeze-thaw)",
+                               end_doy   = "season end (bud break)"))
+
+ggplot(ends, aes(x = temp_feb_apr, y = doy, colour = event)) +
+  geom_point(alpha = 0.4) +
+  geom_smooth(method = "lm") +
+  labs(x = "Mean Feb-Apr temperature (deg C)", y = "Day of year", colour = NULL) +
+  theme_minimal() +
+  theme(legend.position = "bottom")
+
+lm(doy ~ temp_feb_apr * event, data = ends) |> broom::tidy(conf.int = TRUE)
+# temp_feb_apr                 = days per degree C for the baseline event (season end)
+# temp_feb_apr:event...start   = how much more (negative) or less the start moves per degree
 ```
 
 ```{r}
-#| label: mechanism
-# Prompt used: "Using onset_climate, plot onset_doy against driver_value with a linear
-# trend line, then fit lm(onset_doy ~ driver_value) and report the slope with a 95% CI."
-ggplot(onset_climate, aes(x = driver_value, y = onset_doy)) +
+#| label: mechanism-sapdays
+# Prompt used: "Plot sap_days against temp_feb_apr with a trend line and fit lm(sap_days ~ temp_feb_apr)."
+ggplot(season, aes(x = temp_feb_apr, y = sap_days)) +
   geom_point(alpha = 0.5) +
   geom_smooth(method = "lm") +
-  labs(x = "Spring maximum temperature (deg C)", y = "Leaf-bud break (day of year)") +
+  labs(x = "Mean Feb-Apr temperature (deg C)", y = "Sap-flow days in the season") +
   theme_minimal()
 
-lm(onset_doy ~ driver_value, data = onset_climate) |>
+lm(sap_days ~ temp_feb_apr, data = season) |>
   broom::tidy(conf.int = TRUE) |>
-  filter(term == "driver_value")
+  filter(term == "temp_feb_apr")
 ```
 
-> **Choice made here:** space and time pooled in one regression. **Alternative:** compare
-> warm and cold years at the same sites only, which separates the time signal from
-> differences between places.
+> **Choice made here:** space and time pooled (warm sites and warm years together).
+> **Alternative:** add site as a random effect (`lme4::lmer(sap_days ~ temp_feb_apr + (1 | site_id))`)
+> so the slope comes from warm and cold years at the same sites.
 
 ## 7. Interpretation
 
-[INSTRUCTOR: about 200 words. State whether the hypothesis is supported, give the trend
-and temperature slope with intervals, compare with one published estimate for sugar
-maple or northern hardwoods, and explain the forcing mechanism in plain language.]
+[INSTRUCTOR: about 200 words. Do warm springs bring fewer sap-flow days? Give the start
+and end slopes and the sap-day slope with intervals; say which end of the season moves
+more and what that means for length; compare with Rapp et al. (2019); explain the
+freeze-thaw and forcing mechanisms in plain language; note what this means for New York
+producers who tap on a fixed date.]
 
 ## 8. Sanity checks
 
-1. **Is the size plausible?** [INSTRUCTOR: compare the days-per-degree slope with a published value.]
-2. **Is there enough data?** [INSTRUCTOR: re-run without the thinnest years and report the change.]
-3. **Could observers cause it?** [INSTRUCTOR: did the number of sites grow over time? Could new, warmer sites make later years look earlier?]
+1. **Are the dates plausible?** [INSTRUCTOR: compare the mean start and end with when
+   NY producers usually tap (late February to March) and finish (April).]
+2. **Do the thresholds matter?** [INSTRUCTOR: re-render with `freeze_below: -2` and
+   `thaw_above: 4`. Does the sap-day slope keep its sign?]
+3. **Is bud break the right end?** [INSTRUCTOR: sap often turns "buddy" a few days before
+   buds visibly break. How would ending the season 5 days earlier change the results?]
+4. **Is the weather right for the trees?** [INSTRUCTOR: Daymet is a 1-km grid. Where
+   could it miss cold-air pooling or elevation at a site?]
 
 ## 9. AI log
 
-- **Key prompts we used:** the four prompts in the code comments above.
-- **One thing Copilot got wrong, or one check we did:** [INSTRUCTOR: record a real mistake from building this example, e.g. counting rows instead of distinct plants, or forgetting that -9999 means missing.]
+- **Key prompts we used:** the prompts in the code comments above.
+- **One thing Copilot got wrong, or one check we did:** [INSTRUCTOR: record a real mistake, e.g. using `&` vs `|` in the sap-day rule, counting sap days after bud break, or mixing calendar dates and day of year.]
 - **What we changed and why:** [INSTRUCTOR: describe.]
+- **@science checkpoint 1:** [INSTRUCTOR: run @science on sections 1-2 and paste its "For your AI log" line.]
+- **@science checkpoint 2:** [INSTRUCTOR: run before final render and paste the line.]
+- **@code:** [INSTRUCTOR: paste the line from any @code fix, or "not used".]
+
+## References
+
+Rapp, J. M., Lutz, D. A., Huish, R. D., Dufour, B., Ahmed, S., Morelli, T. L., & Stinson,
+K. A. (2019). Finding the sweet spot: Shifting optimal climate for maple syrup production
+in North America. *Forest Ecology and Management*. [INSTRUCTOR: add volume and pages.]
+
+Thornton, M. M., et al. Daymet: Daily Surface Weather Data on a 1-km Grid for North
+America, Version 4 R1. ORNL DAAC. [INSTRUCTOR: add the dataset DOI and access date.]

@@ -1,7 +1,7 @@
 # INSTRUCTOR TOOL (students can ignore this folder).
 # 1. Looks up USA-NPN species and phenophase IDs for candidate species.
 # 2. Scores data coverage in the Northeast and writes reference/species.csv.
-# 3. Saves the worked-example dataset to data/example/.
+# 3. Saves the worked-example datasets (USA-NPN + Daymet daily weather) to data/example/.
 # Run inside the codespace:  Rscript tools/build_species_list.R
 
 suppressPackageStartupMessages({ library(rnpn); library(dplyr); library(readr) })
@@ -63,4 +63,15 @@ if (nrow(ex) == 1) {
   message("Saved data/example/sugar_maple_leafout.csv. ",
           "Update species_id / phenophase_id in both notebooks' headers to ",
           ex$species_id, " / ", ex$phenophase_id, " if they differ, and in check_submission().")
+}
+
+# Worked-example daily weather: Daymet tmax/tmin at each example NPN site.
+# Only January to early June is kept (the example needs Feb-Apr), to keep the file small.
+if (file.exists("data/example/sugar_maple_leafout.csv")) {
+  source("R/helpers.R")
+  ex_npn <- read_npn_csv("data/example/sugar_maple_leafout.csv")
+  daily <- get_daymet(ex_npn, min(as.integer(years)), max(as.integer(years)))
+  daily <- daily |> filter(yday <= 160)
+  write_csv(daily, "data/example/daymet_sugar_maple_sites.csv")
+  message("Saved data/example/daymet_sugar_maple_sites.csv (", nrow(daily), " rows).")
 }
