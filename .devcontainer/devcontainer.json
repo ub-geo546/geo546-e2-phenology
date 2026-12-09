@@ -1,48 +1,10 @@
+// Extensions, VS Code settings, the user, the Quarto preview port and the machine size
+// come from the course image (geo546-image/Dockerfile, label devcontainer.metadata).
+// Only settings specific to this exercise belong here.
 {
   "name": "GEO546 E2 phenology",
   "image": "ghcr.io/ub-geo546/geo546-r:2027s",
-  "remoteUser": "rstudio",
-  "hostRequirements": {
-    "cpus": 2
-  },
-  "forwardPorts": [
-    4200
-  ],
-  "portsAttributes": {
-    "4200": {
-      "label": "Quarto preview",
-      "onAutoForward": "notify"
-    }
-  },
   "customizations": {
-    "vscode": {
-      "extensions": [
-        "REditorSupport.r@3.4.0",
-        "quarto.quarto",
-        "GitHub.copilot",
-        "GitHub.copilot-chat",
-        "ms-vscode.live-server",
-        "mechatroner.rainbow-csv"
-      ],
-      "settings": {
-        "r.rterm.linux": "/usr/local/bin/radian",
-        "r.bracketedPaste": true,
-        "r.sessionWatcher": true,
-        "r.plot.backend": "auto",
-        "extensions.autoUpdate": false,
-        "files.autoSave": "afterDelay",
-        "chat.agent.maxRequests": 15,
-        "chat.tools.global.autoApprove": false,
-        "chat.tools.edits.autoApprove": {
-          "**/*": false
-        },
-        "chat.defaultConfiguration": {
-          "mode": "interactive",
-          "approvals": "manual"
-        },
-        "r.lsp.diagnostics": false
-      }
-    },
     "codespaces": {
       "openFiles": [
         "e2-phenology.qmd"
