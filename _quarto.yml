@@ -2,3 +2,7 @@
 # both find R/helpers.R and data/ with the same paths.
 project:
   execute-dir: project
+  # Fixed port so Codespaces forwards the same one every time (see devcontainer.json)
+  preview:
+    port: 4200
+    browser: false

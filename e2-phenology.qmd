@@ -1,6 +1,6 @@
 ---
 title: "E2: Is spring arriving earlier?"
-author: "[Group name and members]"
+author: "[Group name; add member names only if you are comfortable with them being public]"
 format:
   html:
     embed-resources: true
@@ -180,8 +180,9 @@ one published estimate (cite it). Then explain the mechanism in your own words.]
 
 ## 10. Submit
 
-Run this, fix anything marked `[fix]`, then render (Quarto: Render) and upload the
-HTML file to UBLearns with the link to your repository.
+Run this, fix anything marked `[fix]`, then render (Quarto: Render). Download this
+`.qmd` file and `e2-phenology.html` (right-click > Download) and upload both to UBLearns
+with the link to your fork. Then commit and push. See "Submitting" in the README.
 
 ```{r}
 #| label: check-submission

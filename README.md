@@ -7,14 +7,23 @@ the hypothesis and the interpretation are yours.
 
 **You only edit one file: `e2-phenology.qmd`.**
 
-## Get started (once)
+## Get started (once per group)
 
-1. Click **Use this template** (top right) > **Create a new repository**. Make it
-   **Private** in your own account. Name it e.g. `e2-phenology-yourgroup`.
-2. In your new repository, click **Code** > **Codespaces** > **Create codespace on main**.
-   It opens VS Code in your browser with R, Quarto and Copilot ready (about a minute).
-3. Sign in to Copilot if asked (bottom right). Open Copilot Chat with the chat icon.
-4. Add your instructor as a collaborator: **Settings** > **Collaborators**.
+1. **One member** clicks **Fork** (top right) > **Create fork**, in their own account.
+   Forks of this repository are **public**: other groups can see your work, and that is
+   fine, because every group asks a different question.
+2. In the fork: **Settings** > **Collaborators** > **Add people**. Add your teammates
+   (each accepts the email invitation).
+3. Each member, in the fork (not the course repository): **Code** > **Codespaces** >
+   **Create codespace on main**. It opens VS Code in your browser with R, Quarto and
+   Copilot ready (a few minutes the first time). Each member has their own codespace.
+4. Sign in to Copilot if asked (bottom right). Open Copilot Chat with the chat icon.
+
+**Names:** because the fork is public, put your names only in the notebook's
+`author:` line, and only if you are comfortable with that. A group name is fine.
+
+**Working together:** two people editing the same file at once will clash. Take turns
+"driving" during class, or commit and push before the next person starts.
 
 ## Optional: run it on your own computer
 
@@ -52,9 +61,21 @@ of every session**, just as in Codespaces.
 
 1. Open your codespace: **Code** > **Codespaces** > your codespace.
 2. Open `e2-phenology.qmd` and work down the sections.
-3. Save and commit your work at the end of class: Source Control icon (left) >
-   type a message > **Commit** > **Sync changes**.
+3. **Save to GitHub every session:** Source Control icon (left) > type a message >
+   **Commit** > **Sync changes**. Codespaces are deleted after a period of inactivity,
+   and anything not pushed to GitHub is lost with them. Teammates then get your changes
+   with **Sync changes** in their own codespace.
 4. Stop the codespace when done (it stops by itself after 30 minutes idle).
+
+### Seeing your rendered notebook
+
+After **Quarto: Render** (Ctrl/Cmd+Shift+K) makes `e2-phenology.html`:
+
+- **Easiest:** right-click `e2-phenology.html` in the file list and choose **Show Preview**.
+- **Or in a browser tab:** open the **Ports** tab (bottom panel), find **Quarto preview**
+  (port 4200), and click the globe icon. If you see "Not Found", add `/e2-phenology.html`
+  to the end of the address. To start the preview yourself, run
+  `quarto preview e2-phenology.qmd` in the Terminal.
 
 | Friday | Sections |
 | --- | --- |
@@ -97,6 +118,26 @@ Ask once, with everything in one message: for **science** type "Checkpoint 1" or
 
 Your Copilot Student plan has a monthly allowance. One review per checkpoint per group
 is plenty; please don't re-ask for small rewordings.
+
+## Getting updates from your instructor
+
+If you are told the course repository has been updated:
+
+1. On your fork's page on GitHub, click **Sync fork** > **Update branch**.
+2. In your codespace, Source Control > **Sync changes** to pull the update.
+3. If the update changed anything in `.devcontainer/`, rebuild: Command Palette
+   (Ctrl/Cmd+Shift+P) > **Codespaces: Rebuild Container**. Push your own work first.
+
+## Submitting
+
+1. Run section 10 of the notebook and fix anything marked `[fix]`.
+2. Render (**Quarto: Render**, Ctrl/Cmd+Shift+K). This makes `e2-phenology.html`, a
+   single self-contained file with all plots inside.
+3. In the file list, right-click `e2-phenology.qmd` > **Download**, and the same for
+   `e2-phenology.html`.
+4. Upload both files to UBLearns, with the link to your fork
+   (`https://github.com/<username>/geo546-e2-phenology`). One submission per group.
+5. Commit and push so the fork matches what you submitted.
 
 ## If something goes wrong
 

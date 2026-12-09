@@ -2,6 +2,7 @@ data/cache/*
 !data/cache/.gitkeep
 *.html
 !example/*.html
+!index.html
 *_files/
 .quarto/
 .Rhistory

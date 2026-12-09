@@ -5,17 +5,31 @@
   "hostRequirements": {
     "cpus": 2
   },
+  "forwardPorts": [
+    4200
+  ],
+  "portsAttributes": {
+    "4200": {
+      "label": "Quarto preview",
+      "onAutoForward": "notify"
+    }
+  },
   "customizations": {
     "vscode": {
       "extensions": [
-        "REditorSupport.r",
+        "REditorSupport.r@3.4.0",
         "quarto.quarto",
         "GitHub.copilot",
-        "GitHub.copilot-chat"
+        "GitHub.copilot-chat",
+        "ms-vscode.live-server",
+        "mechatroner.rainbow-csv"
       ],
       "settings": {
+        "r.rterm.linux": "/usr/local/bin/radian",
         "r.bracketedPaste": true,
-        "r.plot.useHttpgd": false,
+        "r.sessionWatcher": true,
+        "r.plot.backend": "auto",
+        "extensions.autoUpdate": false,
         "files.autoSave": "afterDelay",
         "chat.agent.maxRequests": 15,
         "chat.tools.global.autoApprove": false,
@@ -25,7 +39,8 @@
         "chat.defaultConfiguration": {
           "mode": "interactive",
           "approvals": "manual"
-        }
+        },
+        "r.lsp.diagnostics": false
       }
     },
     "codespaces": {
