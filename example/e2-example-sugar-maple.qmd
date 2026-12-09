@@ -1,0 +1,184 @@
+---
+title: "E2 worked example: Is sugar maple leaf-out getting earlier in the Northeast?"
+author: "GEO546 worked example"
+format:
+  html:
+    embed-resources: true
+    toc: true
+execute:
+  echo: true
+params:
+  species_id: 61                  # VERIFY against reference/species.csv
+  species_name: "Acer saccharum (sugar maple)"
+  phenophase_id: 371              # VERIFY: Breaking leaf buds
+  states: ["NY", "PA", "VT"]
+  bbox: []
+  year_start: 2009
+  year_end: 2025
+  min_sites_per_year: 3
+  driver: "tmax_spring"
+  offline: true                   # uses data/example/ so this always renders
+---
+
+::: {.callout-note}
+## How to use this example
+This is **one** complete way through the lab, for one question. It is a model of the
+standard, not an answer key: your group asks a different question and may choose a
+different analysis. Each section ends with a note on the choice made here and an
+alternative you could take instead.
+:::
+
+<!-- INSTRUCTOR: build this by working through e2-phenology.qmd with Copilot. -->
+<!-- Replace every [INSTRUCTOR: ...] placeholder after the first full run on real data. -->
+
+## 0. Setup
+
+```{r}
+#| label: setup
+#| message: false
+source("R/helpers.R")
+p <- params
+check_params(p)
+```
+
+## 1. Question and hypothesis
+
+```{r}
+#| label: hypothesis
+hypothesis <- list(
+  response   = "First day of year with breaking leaf buds on sugar maple",
+  driver     = "Spring (March-May) mean daily maximum temperature",
+  direction  = "Earlier in warmer springs, so earlier over 2009-2025 if springs warmed",
+  comparison = "Across years 2009-2025 at USA-NPN sites in NY, PA and VT",
+  mechanism  = "Buds break once enough warmth (forcing) has built up after winter chilling, so warmer springs reach that threshold sooner"
+)
+check_filled(hypothesis, "hypothesis")
+```
+
+> **Choice made here:** temperature as the driver. **Alternative:** growing degree days
+> (`gdd`), which is closer to the forcing mechanism, or winter temperature (`tmax_winter`)
+> to test whether warm winters delay leaf-out through missed chilling.
+
+## 2. Prediction
+
+```{r}
+#| label: prediction
+prediction <- "About 2-4 days earlier per decade, and about 2-4 days earlier per 1 degree C of warmer spring. Seventeen years is short and noisy, so the trend may not be clearly different from zero even if the temperature effect is."
+check_filled(list(prediction = prediction), "prediction")
+```
+
+> **Choice made here:** a prediction with a size, not just a direction. **Alternative:**
+> predict the temperature slope only, and treat the time trend as unknown.
+
+## 3. Get the data
+
+```{r}
+#| label: get-data
+npn <- get_npn(p)
+glimpse(npn)
+```
+
+```{r}
+#| label: data-summary
+# Prompt used: "Using the data frame npn, count distinct individual_id and site_id
+# per first_yes_year, and show it as a table."
+npn |>
+  group_by(first_yes_year) |>
+  summarise(
+    plants = n_distinct(individual_id),  # number of different trees observed
+    sites  = n_distinct(site_id)         # number of different locations
+  ) |>
+  arrange(first_yes_year)
+```
+
+[INSTRUCTOR: 2-3 sentences on coverage, e.g. which early years are thin.]
+
+> **Choice made here:** three states pooled. **Alternative:** one state with more years,
+> or a bounding box around a single landscape to reduce geographic noise.
+
+## 4. Onset date per year
+
+```{r}
+#| label: onset
+onset <- first_event_by_year(npn, min_sites = p$min_sites_per_year)
+head(onset)
+```
+
+```{r}
+#| label: onset-plot
+# Prompt used: "Using ggplot2 and onset, plot onset_doy against year, one point per
+# site, and add a straight-line trend. Label the axes in plain English."
+ggplot(onset, aes(x = year, y = onset_doy)) +
+  geom_point(alpha = 0.5) +                      # one point per site-year
+  geom_smooth(method = "lm", se = TRUE) +        # linear trend with 95% band
+  labs(x = "Year", y = "Leaf-bud break (day of year)",
+       title = "Sugar maple leaf-bud break, NY/PA/VT") +
+  theme_minimal()
+```
+
+> **Choice made here:** onsets kept only when known within 14 days. **Alternative:** a
+> stricter 7-day rule (fewer but more precise dates) and a comparison of the two.
+
+## 5. Trend test
+
+```{r}
+#| label: trend
+# Prompt used: "Fit lm(onset_doy ~ year, data = onset). Use broom::tidy(conf.int = TRUE)
+# and multiply the slope and its interval by 10 to get days per decade."
+trend <- lm(onset_doy ~ year, data = onset)
+broom::tidy(trend, conf.int = TRUE) |>
+  filter(term == "year") |>
+  mutate(across(c(estimate, conf.low, conf.high), ~ .x * 10)) |>  # per year -> per decade
+  select(term, days_per_decade = estimate, conf.low, conf.high, p.value)
+```
+
+[INSTRUCTOR: one sentence with the trend and its interval.]
+
+> **Choice made here:** a simple linear model on site-years. **Alternative:** a mixed model
+> with site as a random effect (`lme4::lmer(onset_doy ~ year + (1 | site_id))`), since
+> the same sites appear in many years.
+
+## 6. Mechanism test
+
+```{r}
+#| label: climate
+climate <- climate_by_site_year(npn, p$driver)
+onset_climate <- inner_join(onset, climate, by = c("site_id", "year"))
+```
+
+```{r}
+#| label: mechanism
+# Prompt used: "Using onset_climate, plot onset_doy against driver_value with a linear
+# trend line, then fit lm(onset_doy ~ driver_value) and report the slope with a 95% CI."
+ggplot(onset_climate, aes(x = driver_value, y = onset_doy)) +
+  geom_point(alpha = 0.5) +
+  geom_smooth(method = "lm") +
+  labs(x = "Spring maximum temperature (deg C)", y = "Leaf-bud break (day of year)") +
+  theme_minimal()
+
+lm(onset_doy ~ driver_value, data = onset_climate) |>
+  broom::tidy(conf.int = TRUE) |>
+  filter(term == "driver_value")
+```
+
+> **Choice made here:** space and time pooled in one regression. **Alternative:** compare
+> warm and cold years at the same sites only, which separates the time signal from
+> differences between places.
+
+## 7. Interpretation
+
+[INSTRUCTOR: about 200 words. State whether the hypothesis is supported, give the trend
+and temperature slope with intervals, compare with one published estimate for sugar
+maple or northern hardwoods, and explain the forcing mechanism in plain language.]
+
+## 8. Sanity checks
+
+1. **Is the size plausible?** [INSTRUCTOR: compare the days-per-degree slope with a published value.]
+2. **Is there enough data?** [INSTRUCTOR: re-run without the thinnest years and report the change.]
+3. **Could observers cause it?** [INSTRUCTOR: did the number of sites grow over time? Could new, warmer sites make later years look earlier?]
+
+## 9. AI log
+
+- **Key prompts we used:** the four prompts in the code comments above.
+- **One thing Copilot got wrong, or one check we did:** [INSTRUCTOR: record a real mistake from building this example, e.g. counting rows instead of distinct plants, or forgetting that -9999 means missing.]
+- **What we changed and why:** [INSTRUCTOR: describe.]

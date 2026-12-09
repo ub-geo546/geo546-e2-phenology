@@ -1,0 +1,186 @@
+---
+title: "E2: Is spring arriving earlier?"
+author: "[Group name and members]"
+format:
+  html:
+    embed-resources: true
+    toc: true
+execute:
+  echo: true
+  warning: true
+params:
+  # ---- EDIT THESE to choose your question --------------------------------
+  # Look up IDs in reference/species.csv (open it from the file list).
+  species_id: 61                  # USA-NPN species ID
+  species_name: "Acer saccharum (sugar maple)"
+  phenophase_id: 371              # USA-NPN phenophase ID, e.g. Breaking leaf buds
+  states: ["NY", "PA", "VT"]      # US state codes; or set states: [] and use bbox
+  bbox: []                        # [lat_min, lon_min, lat_max, lon_max]
+  year_start: 2009
+  year_end: 2025
+  min_sites_per_year: 3           # drop years with fewer sites than this
+  driver: "tmax_spring"           # climate field for the mechanism test (section 6)
+  offline: false                  # true = use the saved example data (no download)
+---
+
+<!-- How this notebook works: edit the header above, then work down the sections. -->
+<!-- Grey "Copilot" chunks are where you work with Copilot. Everything else is yours to write. -->
+
+## 0. Setup
+
+Run this chunk first (the green triangle, or Ctrl/Cmd + Shift + Enter). It loads the
+packages and helper functions and checks your header.
+
+```{r}
+#| label: setup
+#| message: false
+source("R/helpers.R")
+p <- params
+check_params(p)
+```
+
+## 1. Question and hypothesis (Friday 1)
+
+Write your hypothesis in the chunk below, one part per line. The analysis will not run
+until all five parts are filled in.
+
+```{r}
+#| label: hypothesis
+hypothesis <- list(
+  response   = "",  # What you measure, e.g. "first day of year with breaking leaf buds"
+  driver     = "",  # What changes it, e.g. "spring maximum temperature"
+  direction  = "",  # Which way, e.g. "earlier when springs are warmer"
+  comparison = "",  # Against what, e.g. "across years 2009-2025 at sites in NY, PA, VT"
+  mechanism  = ""   # Why, in one sentence of biology
+)
+check_filled(hypothesis, "hypothesis")
+```
+
+## 2. Prediction (Friday 1)
+
+Before you see any data: how big a change do you expect, in days per decade, and why?
+Sketch the graph you expect on paper too.
+
+```{r}
+#| label: prediction
+prediction <- ""  # e.g. "Onset about 2-4 days earlier per decade, because..."
+check_filled(list(prediction = prediction), "prediction")
+```
+
+## 3. Get the data (Friday 2)
+
+```{r}
+#| label: get-data
+npn <- get_npn(p)
+glimpse(npn)
+```
+
+```{r}
+#| label: copilot-data-summary
+# COPILOT CHUNK
+# GOAL: Show how many plants (individual_id) and sites (site_id) were observed
+#       in each year (first_yes_year), as a small table.
+# Starter prompt for Copilot Chat:
+#   "Using the data frame npn, count distinct individual_id and site_id per
+#    first_yes_year, and show it as a table."
+# Then ask Copilot to explain each line. Your code below:
+
+```
+
+[In 2-3 sentences: is there enough data for your question? Which years are thin?]
+
+## 4. Onset date per year (Friday 2)
+
+`first_event_by_year()` turns raw observations into one onset date per site per year.
+Read its rules at the top of section 4 in `R/helpers.R`.
+
+```{r}
+#| label: onset
+onset <- first_event_by_year(npn, min_sites = p$min_sites_per_year)
+head(onset)
+```
+
+```{r}
+#| label: copilot-onset-plot
+# COPILOT CHUNK
+# GOAL: Plot onset_doy against year, one point per site, with a trend line.
+# Starter prompt:
+#   "Using ggplot2 and the data frame onset, plot onset_doy (y) against year (x),
+#    one point per site, and add a straight-line trend with geom_smooth(method = 'lm').
+#    Label the axes in plain English."
+# Your code below:
+
+```
+
+## 5. Trend test (Friday 2)
+
+```{r}
+#| label: copilot-trend
+# COPILOT CHUNK
+# GOAL: Fit a linear trend of onset_doy on year. Report the slope as days per
+#       decade with a 95% confidence interval.
+# Starter prompt:
+#   "Fit lm(onset_doy ~ year, data = onset). Use broom::tidy(conf.int = TRUE)
+#    and multiply the slope and its interval by 10 to get days per decade."
+# Ask Copilot: what does a negative slope mean here?
+# Your code below:
+
+```
+
+[One sentence: what is the trend, in days per decade, and how sure are you?]
+
+## 6. Mechanism test (Friday 2)
+
+Is onset related to the climate driver you chose in the header (`driver`)?
+
+```{r}
+#| label: climate
+climate <- climate_by_site_year(npn, p$driver)
+onset_climate <- inner_join(onset, climate, by = c("site_id", "year"))
+```
+
+```{r}
+#| label: copilot-mechanism
+# COPILOT CHUNK
+# GOAL: Plot onset_doy against driver_value and fit the slope
+#       (days of change per unit of the driver).
+# Starter prompt:
+#   "Using onset_climate, plot onset_doy against driver_value with a linear
+#    trend line, then fit lm(onset_doy ~ driver_value) and report the slope
+#    with a 95% confidence interval."
+# Your code below:
+
+```
+
+## 7. Interpretation (Friday 2-3)
+
+<!-- Write this yourselves. Copilot is not allowed in this section. At least 150 words. -->
+
+[Answer your hypothesis: supported or not, and how strongly? Compare your trend with
+one published estimate (cite it). Then explain the mechanism in your own words.]
+
+## 8. Sanity checks (Friday 3)
+
+<!-- Write this yourselves. You may ask Copilot to explain, not to answer. -->
+
+1. **Is the size plausible?** [Compare your days-per-decade or days-per-degree with a published value.]
+2. **Is there enough data?** [Which years or sites drive the result? What happens without them?]
+3. **Could observers cause it?** [More observers or sites in later years can shift onset dates. Does that apply here?]
+
+## 9. AI log
+
+<!-- Keep this short and honest. It is graded on completeness, not on how much Copilot did. -->
+
+- **Key prompts we used:** [paste 2-4 prompts]
+- **One thing Copilot got wrong, or one check we did to confirm it was right:** [describe]
+- **What we changed in Copilot's code and why:** [describe]
+
+## 10. Submit
+
+Run this, fix anything marked `[fix]`, then render (Quarto: Render) and upload the
+HTML file to UBLearns with the link to your repository.
+
+```{r}
+#| label: check-submission
+check_submission("e2-phenology.qmd", p, hypothesis, prediction)
+```

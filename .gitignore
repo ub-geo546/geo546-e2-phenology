@@ -1,0 +1,10 @@
+data/cache/*
+!data/cache/.gitkeep
+*.html
+!example/*.html
+*_files/
+.quarto/
+.Rhistory
+.RData
+.Rproj.user/
+.DS_Store

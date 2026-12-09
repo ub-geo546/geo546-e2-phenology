@@ -1,0 +1,20 @@
+# Weekly check, in the template repo only: renders the worked example on the saved
+# data inside the course image, so a package or data problem shows up before Friday.
+name: Render check
+
+on:
+  schedule:
+    - cron: "0 12 * 1-4 1"   # Mondays 12:00 UTC, January to April
+  workflow_dispatch:
+
+jobs:
+  render:
+    if: github.repository_owner == 'ub-geo546' && github.event.repository.is_template
+    runs-on: ubuntu-latest
+    container: ghcr.io/ub-geo546/geo546-r:2027s
+    steps:
+      - uses: actions/checkout@v4
+      - name: Render worked example
+        run: quarto render example/e2-example-sugar-maple.qmd
+      - name: Check the template's setup chunk runs
+        run: Rscript -e 'source("R/helpers.R"); check_params(rmarkdown::yaml_front_matter("e2-phenology.qmd")$params)'

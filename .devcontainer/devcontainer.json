@@ -1,0 +1,23 @@
+{
+  "name": "GEO546 E2 phenology",
+  "image": "ghcr.io/ub-geo546/geo546-r:2027s",
+  "hostRequirements": { "cpus": 2 },
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "REditorSupport.r",
+        "quarto.quarto",
+        "GitHub.copilot",
+        "GitHub.copilot-chat"
+      ],
+      "settings": {
+        "r.bracketedPaste": true,
+        "r.plot.useHttpgd": false,
+        "files.autoSave": "afterDelay"
+      }
+    },
+    "codespaces": {
+      "openFiles": ["e2-phenology.qmd"]
+    }
+  }
+}

@@ -1,0 +1,4 @@
+# Run all code from the repository root, so example/ and the main notebook
+# both find R/helpers.R and data/ with the same paths.
+project:
+  execute-dir: project
